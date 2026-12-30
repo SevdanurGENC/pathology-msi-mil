@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pathology-msi-mil"
+version = "0.1.0"
+description = "Does an MSI predictor from pathology slides stay usable in a new hospital?"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["numpy", "scipy", "pandas", "scikit-learn", "scikit-image", "torch", "torchvision", "timm",
+  "h5py", "matplotlib", "requests", "pillow", "openslide-python", "openslide-bin"]
+[project.optional-dependencies]
+test = ["pytest", "tifffile"]
+[tool.setuptools]
+packages = ["pathmil"]
+[tool.pytest.ini_options]
+pythonpath = ["."]
