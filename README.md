@@ -6,9 +6,36 @@ Prepared for a EuroHPC JU Development Access application. The code predicts micr
 
 ## Status
 
-No MSI prediction on real patients yet. Code is tested on synthetic slides and features. The label script has not been run against the live service.
+A first pilot on real patients is done, using precomputed features (below). The full path from slide file to MSI prediction has been tested on synthetic data only. The TCGA label script has not been run against the live service.
 
-First check on real data (Kaggle, 30 December 2026):
+## Pilot: SurGen, 820 patients, 79 with MSI
+
+[Notebook with outputs](notebooks/surgen_msi_pilot.ipynb) (in Turkish), [numbers](results/surgen_msi_pilot.json). Input: the authors' [UNI features](https://zenodo.org/records/14047723) (CC BY 4.0), up to 768 tiles per slide from at most three storage blocks. Settings were fixed before the results were seen.
+
+Five-fold cross-validation, AUROC: attention MIL 0.882 (95 % CI 0.846 to 0.919), logistic regression on mean features 0.882 (0.845 to 0.917).
+
+Transfer between the two sub-cohorts (sensitivity / specificity in the target):
+
+| Model | Direction | AUROC in target | Threshold from source | Threshold matched to target |
+| --- | --- | --- | --- | --- |
+| Attention MIL | SR1482 to SR386 | 0.877 | 1.000 / 0.023 | 0.969 / 0.455 |
+| Attention MIL | SR386 to SR1482 | 0.822 | 0.957 / 0.300 | 0.957 / 0.306 |
+| Logistic | SR1482 to SR386 | 0.880 | 0.969 / 0.205 | 0.969 / 0.407 |
+| Logistic | SR386 to SR1482 | 0.850 | 0.936 / 0.526 | 0.957 / 0.420 |
+
+![Sensitivity against number of local patients](figures/surgen_pilot.png)
+
+Limits:
+
+- Both sub-cohorts come from one centre. This is a change of patient group, not of hospital.
+- The matched threshold is chosen and scored on the same patients, so it is an optimistic reference.
+- Source scores average 3 models per patient and target scores average 15. This may explain part of the threshold shift.
+- Attention MIL did not beat the simple baseline here.
+- SurGen labels have now been seen, so the main protocol must be fixed before TCGA models are applied to SurGen.
+
+## Speed and file checks
+
+First check on slide files (Kaggle, 30 December 2026):
 
 - The GDC listed 625 diagnostic slides, 363 GB in total.
 - One slide (TCGA-AA-3664, 458 MB, 0.233 µm per pixel) was tiled into 5,292 tissue tiles.
@@ -71,7 +98,8 @@ Add `--ext` and `--ext-labels` for an external cohort. Label files have the colu
 - `pathmil/mil.py`: gated attention MIL, mean-pooling control
 - `pathmil/evaluation.py`: patient-level folds, bootstrap intervals, calibration, threshold transfer
 - `scripts/`: download, labels, extraction, training, planning, SLURM template
-- `notebooks/`: Turkish walk-through with outputs, on synthetic data
+- `notebooks/`: Turkish walk-through on synthetic data, and the SurGen pilot, both with outputs
+- `results/`: pilot numbers
 
 ## To do
 
