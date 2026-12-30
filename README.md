@@ -6,7 +6,15 @@ Prepared for a EuroHPC JU Development Access application. The code predicts micr
 
 ## Status
 
-No result on real patients yet. Code is tested on synthetic slides and features. The download and label scripts have not yet been run against the live services.
+No MSI prediction on real patients yet. Code is tested on synthetic slides and features. The label script has not been run against the live service.
+
+First check on real data (Kaggle, 30 December 2026):
+
+- The GDC listed 625 diagnostic slides, 363 GB in total.
+- One slide (TCGA-AA-3664, 458 MB, 0.233 µm per pixel) was tiled into 5,292 tissue tiles.
+- Reading 2,000 of its tiles and passing them through a ViT-L/16 with random weights ran at 64 tiles per second on one Tesla T4 with 4 CPU cores. It is not known yet whether the CPU or the GPU set the limit.
+- One SurGen slide (SR1482_40X_HE_T266_01, 160 MB) opened with pylibCZIrw in a separate script. It downloaded at 0.9 MB/s over one HTTP stream and read at 16 tiles per second in one process. The package's own CZI reader has been tested on synthetic files only.
+- The smallest TCGA slide had no resolution metadata. Such slides stop with an error unless `--default-mpp` is given.
 
 ## Why the threshold
 
@@ -40,7 +48,7 @@ Simulation for a hospital with SurGen's size and MSI rate, AUROC 0.85, threshold
 
 ```bash
 pip install -e .[test]
-pytest                                                   # 17 tests, about 30 s on 2 CPU cores
+pytest                                                   # 21 tests, about 35 s on 2 CPU cores
 python scripts/plan_study.py
 python scripts/download_tcga.py --list-only              # then --limit 5, then --limit 0
 python scripts/get_tcga_labels.py
@@ -51,11 +59,13 @@ python scripts/train_eval.py --dev data/features/resnet50 --dev-labels data/tcga
 Add `--ext` and `--ext-labels` for an external cohort. Label files have the columns `slide,patient,label`.
 
 - **UNI** is a gated model under CC BY-NC-ND 4.0. Request access on Hugging Face with an institutional account. Do not redistribute the weights.
-- **CPTAC-COAD** slides: [Imaging Data Commons](https://portal.imaging.datacommons.cancer.gov/collections/cptac_coad). **SurGen**: [BioImage Archive S-BIAD1285](https://doi.org/10.6019/S-BIAD1285). SurGen files are CZI; check that OpenSlide opens them before a large run.
+- **CPTAC-COAD** slides: [Imaging Data Commons](https://portal.imaging.datacommons.cancer.gov/collections/cptac_coad). **SurGen**: [BioImage Archive S-BIAD1285](https://doi.org/10.6019/S-BIAD1285). SurGen files are CZI with JPEG XR compression, which OpenSlide rejects; `pathmil/czi.py` reads them through pylibCZIrw.
 
 ## Layout
 
+- `pathmil/download.py`: download with retries and checksum
 - `pathmil/tiling.py`: tissue mask, tiles at a fixed physical resolution
+- `pathmil/czi.py`: reader for ZEISS CZI files
 - `pathmil/features.py`: encoders and extraction; tiles are read on the fly and only features are stored
 - `pathmil/stain.py`: Reinhard colour normalisation (not yet wired into extraction)
 - `pathmil/mil.py`: gated attention MIL, mean-pooling control
@@ -65,8 +75,9 @@ Add `--ext` and `--ext-labels` for an external cohort. Label files have the colu
 
 ## To do
 
-- [ ] Run download and label scripts on the live services
-- [ ] Measure tiles per second on a GPU with real slides
+- [ ] Run the label script on the live service
+- [ ] Count TCGA slides without resolution metadata
+- [ ] Repeat the speed test on more slides, and find the bottleneck
 - [ ] Add the colour and scanner conditions to extraction
 - [ ] Loaders for CPTAC-COAD and SurGen labels
 

@@ -9,7 +9,8 @@ description = "Does an MSI predictor from pathology slides stay usable in a new 
 requires-python = ">=3.10"
 license = {text = "MIT"}
 dependencies = ["numpy", "scipy", "pandas", "scikit-learn", "scikit-image", "torch", "torchvision", "timm",
-  "h5py", "matplotlib", "requests", "pillow", "openslide-python", "openslide-bin"]
+  "h5py", "matplotlib", "requests", "pillow", "openslide-python", "openslide-bin",
+  "pylibCZIrw"]
 [project.optional-dependencies]
 test = ["pytest", "tifffile"]
 [tool.setuptools]

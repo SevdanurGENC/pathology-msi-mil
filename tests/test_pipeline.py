@@ -135,3 +135,25 @@ def test_tcga_label_rule():
     label = runpy.run_path("scripts/get_tcga_labels.py")["label"]
     assert label(.9, 30) == 1 and label(.2, 0) == 0
     assert label(.9, 0) is None and label(float("nan"), 30) is None
+
+
+def test_download_survives_dropped_connections(tmp_path):
+    import hashlib, socket, struct, threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from pathmil.download import fetch
+    body, calls = b"x" * 300000, []
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_GET(self):
+            calls.append(1)
+            if len(calls) == 1:      # reset before any reply, as seen with the GDC
+                self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                self.connection.close(); return
+            self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers()
+            self.wfile.write(body[:1000] if len(calls) == 2 else body)   # then a truncated reply
+
+    srv = HTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    dst = fetch(f"http://127.0.0.1:{srv.server_port}/f", tmp_path / "a.svs", hashlib.md5(body).hexdigest(), wait=0)
+    srv.shutdown()
+    assert dst.read_bytes() == body and len(calls) == 3 and list(tmp_path.iterdir()) == [dst]

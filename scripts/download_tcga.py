@@ -1,7 +1,8 @@
 """List and download open-access TCGA colorectal diagnostic slides from the GDC."""
-import argparse, hashlib, json
+import argparse, json
 from pathlib import Path
 import pandas as pd, requests
+from pathmil.download import fetch
 
 a = argparse.ArgumentParser(description=__doc__)
 a.add_argument("--out", default="data/tcga_slides"); a.add_argument("--limit", type=int, default=5, help="0 = all")
@@ -17,12 +18,10 @@ t = pd.DataFrame([dict(file_id=h["file_id"], file_name=h["file_name"], size=h["f
                        patient=h["cases"][0]["submitter_id"]) for h in r.json()["data"]["hits"]])
 out = Path(a.out); out.mkdir(parents=True, exist_ok=True); t.to_csv(out / "slides.csv", index=False)
 print(f"{len(t)} slides, {t.patient.nunique()} patients, {t['size'].sum() / 1e9:.0f} GB")
+failed = []
 for _, f in ([] if a.list_only else (t if a.limit == 0 else t.head(a.limit)).iterrows()):
-    dst = out / f.file_name
-    if dst.exists(): continue
-    h, tmp = hashlib.md5(), dst.with_suffix(".part")
-    with requests.get(f"https://api.gdc.cancer.gov/data/{f.file_id}", stream=True, timeout=600) as d, open(tmp, "wb") as o:
-        d.raise_for_status()
-        for c in d.iter_content(1 << 20): o.write(c); h.update(c)
-    if h.hexdigest() != f.md5: tmp.unlink(); raise SystemExit(f"checksum mismatch: {f.file_name}")
-    tmp.rename(dst); print("saved", dst)
+    try:
+        print("saved", fetch(f"https://api.gdc.cancer.gov/data/{f.file_id}", out / f.file_name, f.md5))
+    except Exception as e:
+        failed.append(f.file_name); print("FAILED", f.file_name, e)
+if failed: raise SystemExit(f"{len(failed)} file(s) failed; run the same command again to retry them")

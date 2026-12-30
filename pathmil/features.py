@@ -2,10 +2,10 @@
 import time
 import h5py
 import numpy as np
-import openslide
 import torch
 from torch.utils.data import DataLoader, Dataset
 
+from .czi import open_slide
 from .tiling import read_tile, tile_coordinates
 
 # Gated models: request access on Hugging Face yourself and accept the licence there.
@@ -30,9 +30,11 @@ def load_encoder(key, pretrained=True):
 class SlideTiles(Dataset):
     def __init__(self, path, transform, tile_px=224, target_mpp=0.5, default_mpp=None):
         self.path, self.transform, self.tile_px = str(path), transform, tile_px
-        with openslide.OpenSlide(self.path) as s:
-            self.coords, self.side = tile_coordinates(
-                s, tile_px, target_mpp, default_mpp=default_mpp)
+        s = open_slide(self.path)
+        try:
+            self.coords, self.side = tile_coordinates(s, tile_px, target_mpp, default_mpp=default_mpp)
+        finally:
+            s.close()
         self._slide = None  # opened once per worker
 
     def __len__(self):
@@ -40,7 +42,7 @@ class SlideTiles(Dataset):
 
     def __getitem__(self, i):
         if self._slide is None:
-            self._slide = openslide.OpenSlide(self.path)
+            self._slide = open_slide(self.path)
         x, y = self.coords[i]
         return self.transform(read_tile(self._slide, x, y, self.side, self.tile_px))
 

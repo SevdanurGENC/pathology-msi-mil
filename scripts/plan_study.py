@@ -38,6 +38,6 @@ slides, tiles, encoders = 459 + 165 + 220 + 1020, 8000, 5
 passes = 4 + .25  # 20x under four colour conditions, plus one 10x pass with a quarter of the tiles
 total = slides * tiles * passes * encoders
 print(f"\nExtraction: {slides} slides x {tiles} tiles (assumed) x {passes} x {encoders} encoders = {total / 1e6:.0f} M tiles")
-for v in (50, 100, 200, 400):
+for v in (50, 64, 100, 200, 400):  # 64 was measured, see the README
     g = total / v / 3600
-    print(f"  {v:3d} tiles/s per GPU (assumed): {g:5.0f} GPU h = {g / 4:4.0f} node h at 4 GPUs per node")
+    print(f"  {v:3d} tiles/s per GPU: {g:5.0f} GPU h = {g / 4:4.0f} node h at 4 GPUs per node")
